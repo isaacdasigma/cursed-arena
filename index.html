@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070b16">
+<title>Cursed Arena — Roblox-Style Fighter</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23070b16'/%3E%3Crect x='8' y='9' width='16' height='14' fill='%23ffd23f'/%3E%3Crect x='11' y='18' width='10' height='10' fill='%232f6bff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="scene" aria-label="3D arena fight"></canvas>
+  <div id="vignette"></div>
+
+  <div id="hud">
+    <div class="hud-top">
+      <section class="panel player-panel">
+        <div class="panel-head">
+          <span class="who"><span id="p-name">JUNO PIKE</span><em class="role">YOU</em></span>
+          <span class="hp-num"><b id="p-hp">110</b><span id="p-hp-max">/110</span></span>
+        </div>
+        <div class="bar hp"><i id="p-hp-fill"></i></div>
+        <div class="meter-row"><span class="meter-name">STAMINA</span><div class="bar stamina"><i id="p-st-fill"></i></div></div>
+        <div class="meter-row"><span class="meter-name">ULTIMATE</span><div class="bar ult"><i id="p-ult-fill"></i></div></div>
+        <div class="panel-foot"><span class="tag" id="p-status">READY</span><span id="p-ult-txt">0%</span></div>
+      </section>
+
+      <div class="center-top">
+        <div class="mode">CURSED ARENA · DUEL</div>
+        <div id="lock-tag">LOCKED ON</div>
+        <div id="round-pips" class="round-pips hidden" aria-label="Round score">
+          <span class="pip you"></span><span class="pip you"></span>
+          <b id="round-label">ROUND 1</b>
+          <span class="pip them"></span><span class="pip them"></span>
+        </div>
+        <div id="online-hud" class="online-hud hidden"><span class="online-dot"></span><span id="online-hud-text">FRIEND CONNECTED</span></div>
+      </div>
+
+      <section class="panel dummy-panel">
+        <div class="panel-head">
+          <span class="who"><span id="d-name">MILO KRALL</span>          <em class="role" id="d-role">AI</em></span>
+          <span class="hp-num"><b id="d-hp">165</b><span id="d-hp-max">/165</span></span>
+        </div>
+        <div class="bar hp"><i id="d-hp-fill"></i></div>
+        <div class="meter-row"><span class="meter-name">GUARD</span><div class="bar stamina"><i id="d-st-fill"></i></div></div>
+        <div class="panel-foot"><span class="tag" id="d-state">IDLE</span><span id="d-note">AI OPPONENT</span></div>
+      </section>
+    </div>
+
+    <div id="combo" class="hidden"><span id="combo-n">0</span><span class="combo-label">HITS</span></div>
+
+    <aside id="controls">
+      <h2>CONTROLS</h2>
+      <div class="ctrl"><kbd>WASD</kbd><span>Move</span></div>
+      <div class="ctrl"><kbd>MOUSE</kbd><span>Turn</span></div>
+      <div class="ctrl"><kbd>RMB</kbd><span>Lock on / off</span></div>
+      <div class="ctrl"><kbd>LMB</kbd><span>Light chain (3)</span></div>
+      <div class="ctrl"><kbd>SPACE</kbd><span>Dash / dodge</span></div>
+      <div class="ctrl"><kbd>SHIFT</kbd><span>Hold to block</span></div>
+      <div class="ctrl"><kbd>F</kbd><span>Parry</span></div>
+      <div class="ctrl"><kbd>Q</kbd><span id="ctrl-q-label">Flurry Rush</span></div>
+      <div class="ctrl"><kbd>E</kbd><span id="ctrl-e-label">Rising Spin</span></div>
+      <div class="ctrl"><kbd>R</kbd><span id="ctrl-r-label">Blink Strike</span></div>
+      <div class="ctrl"><kbd>T</kbd><span>Ultimate</span></div>
+      <div class="ctrl"><kbd>ESC</kbd><span>Pause</span></div>
+    </aside>
+
+    <div id="cooldowns">
+      <div class="cd" id="cd-q"><span class="key">Q</span><span class="cd-name">FLURRY</span><i class="cd-mask"></i><span class="cd-time"></span></div>
+      <div class="cd" id="cd-e"><span class="key">E</span><span class="cd-name">SPIN</span><i class="cd-mask"></i><span class="cd-time"></span></div>
+      <div class="cd" id="cd-r"><span class="key">R</span><span class="cd-name">BLINK</span><i class="cd-mask"></i><span class="cd-time"></span></div>
+      <div class="cd" id="cd-t"><span class="key">T</span><span class="cd-name">ULT</span><i class="cd-mask"></i><span class="cd-time"></span></div>
+    </div>
+
+    <div id="hint" data-kind="info"><span id="hint-text">Pick a fighter, then enter the arena.</span></div>
+    <div id="fps">60 FPS</div>
+    <div id="fx-layer"></div>
+    <div id="flash"></div>
+  </div>
+
+  <div class="overlay select-overlay" id="select-overlay">
+    <div class="select-shell">
+      <header class="select-head">
+        <div class="select-title">
+          <p class="eyebrow">PIECE 03 · CHOOSE YOUR FIGHTER</p>
+          <h1>CURSED ARENA</h1>
+          <p class="lede" id="select-lede">Four original fighters, four different kits. Pick your corner, then take on the AI's pick.</p>
+          <div class="mode-switch" role="tablist" aria-label="Game mode">
+            <button id="mode-ai" class="mode-btn active" type="button" role="tab" aria-selected="true">VS AI</button>
+            <button id="mode-friend" class="mode-btn" type="button" role="tab" aria-selected="false">PLAY A FRIEND</button>
+          </div>
+        </div>
+        <div class="select-matchup">
+          <div class="pick-row">
+            <span class="pick-label">YOU</span>
+            <b id="pick-name">—</b>
+            <span class="pick-arch" id="pick-arch">—</span>
+          </div>
+          <div class="pick-row rival">
+            <span class="pick-label" id="opp-label">AI</span>
+            <b id="opp-name">—</b>
+            <span class="pick-arch" id="opp-arch">—</span>
+          </div>
+          <div class="pick-kit" id="opp-kit">—</div>
+        </div>
+      </header>
+
+      <div id="online-strip" class="online-strip hidden">
+        <span class="online-dot"></span>
+        <span id="online-strip-text">ONLINE DUEL</span>
+        <span id="online-peer-text">FRIEND CONNECTED</span>
+        <button id="copy-invite-btn" class="mini ghost" type="button">COPY INVITE</button>
+      </div>
+
+      <section id="friend-lobby" class="friend-lobby hidden" aria-live="polite">
+        <div id="lobby-create" class="lobby-create">
+          <div class="lobby-copy">
+            <p class="eyebrow">ONLINE DUEL</p>
+            <h2>PLAY A FRIEND</h2>
+            <p>Create a room and send the link, or enter a friend's 4-digit code.</p>
+          </div>
+          <div class="lobby-actions">
+            <button id="create-room-btn" type="button">CREATE ROOM</button>
+            <div class="join-row">
+              <input id="room-code-input" type="text" inputmode="numeric" maxlength="4" placeholder="4-DIGIT CODE" aria-label="Room code" autocomplete="off">
+              <button id="join-room-btn" class="ghost" type="button">JOIN</button>
+            </div>
+          </div>
+          <p id="lobby-error" class="lobby-error" role="status"></p>
+        </div>
+
+        <div id="lobby-room" class="lobby-room hidden">
+          <div class="lobby-room-head">
+            <div>
+              <p class="eyebrow">ROOM CODE</p>
+              <b id="room-code" class="room-code">----</b>
+            </div>
+            <div class="lobby-status"><span class="online-dot"></span><span id="room-status">Waiting for a friend...</span></div>
+          </div>
+          <div class="share-row">
+            <input id="share-link" type="text" readonly aria-label="Share link">
+            <button id="copy-link-btn" class="ghost" type="button">COPY LINK</button>
+          </div>
+          <div class="lobby-room-foot">
+            <p id="room-role" class="fine">You are the host. Your friend opens the link.</p>
+            <button id="leave-room-btn" class="ghost" type="button">LEAVE ROOM</button>
+          </div>
+          <p id="lobby-error-room" class="lobby-error" role="status"></p>
+        </div>
+      </section>
+
+      <div id="fighter-cards" class="fighter-grid" role="group" aria-label="Choose your fighter"></div>
+
+      <div class="select-bottom">
+        <p class="select-note" id="select-note">Pick a card. The AI takes another corner. Your last pick is saved.</p>
+        <div class="select-actions">
+          <button id="reroll-btn" class="ghost" type="button">REROLL OPPONENT</button>
+          <button id="start-btn" type="button">ENTER THE ARENA</button>
+        </div>
+      </div>
+
+      <p class="select-controls">
+        <span><kbd>WASD</kbd> move</span>
+        <span><kbd>MOUSE</kbd> turn</span>
+        <span><kbd>LMB</kbd> light chain</span>
+        <span><kbd>SPACE</kbd> dash</span>
+        <span><kbd>SHIFT</kbd> block</span>
+        <span><kbd>F</kbd> parry</span>
+        <span><kbd>Q E R</kbd> specials</span>
+        <span><kbd>T</kbd> ultimate</span>
+        <span><kbd>ESC</kbd> pause</span>
+      </p>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="pause-overlay">
+    <div class="overlay-card small">
+      <p class="eyebrow">MATCH FROZEN</p>
+      <h2>PAUSED</h2>
+      <p class="lede">A good block stops mashing. A parry stuns the attacker and opens a free counter.</p>
+      <button id="resume-btn" type="button">RESUME</button>
+      <p class="fine">Press Escape or click Resume to continue.</p>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="ko-overlay">
+    <div class="overlay-card small">
+      <img id="ko-avatar" class="ko-avatar hidden" alt="">
+      <p class="eyebrow" id="ko-eyebrow">ROUND OVER</p>
+      <h2 id="ko-title">VICTORY</h2>
+      <p class="lede" id="ko-sub">The other fighter is down.</p>
+      <p class="ko-score-line" id="ko-score">0 — 0</p>
+      <div class="ko-stats" id="ko-stats">
+        <div><span class="stat-label">DAMAGE DEALT</span><b id="ko-damage">0</b></div>
+        <div><span class="stat-label">BIGGEST HIT</span><b id="ko-biggest">0</b></div>
+        <div><span class="stat-label">HITS LANDED</span><b id="ko-hits">0</b></div>
+        <div><span class="stat-label">BEST COMBO</span><b id="ko-combo">0 HITS</b></div>
+      </div>
+      <div class="ko-actions">
+        <button id="again-btn" type="button">FIGHT AGAIN</button>
+        <button id="change-btn" class="ghost" type="button">CHANGE FIGHTER</button>
+      </div>
+      <p class="fine" id="ko-note">Press Enter for a rematch.</p>
+      <div class="ko-online-actions"><button id="ko-leave-btn" class="ghost hidden" type="button">LEAVE MATCH</button></div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="left-overlay">
+    <div class="overlay-card small online-left">
+      <p class="eyebrow">CONNECTION ENDED</p>
+      <h2>OPPONENT LEFT</h2>
+      <p class="lede" id="left-text">Opponent left. Press Escape to go back.</p>
+      <button id="left-btn" type="button">BACK TO START</button>
+      <p class="fine">The fight is frozen. Press Escape or click Back to start again.</p>
+    </div>
+  </div>
+
+  <div class="round-card hidden" id="round-card" aria-live="polite">
+    <p class="eyebrow">BEST OF 3</p>
+    <b id="round-card-title">ROUND 2</b>
+    <p id="round-card-sub">FIRST TO 2 ROUNDS</p>
+  </div>
+
+  <div class="overlay tutorial-overlay hidden" id="tutorial-overlay">
+    <div class="overlay-card tutorial-card">
+      <button id="tutorial-skip" class="mini ghost tutorial-skip" type="button">SKIP</button>
+      <p class="eyebrow">FIRST FIGHT · QUICK CONTROLS</p>
+      <div class="tutorial-step">
+        <kbd id="tutorial-key">WASD</kbd>
+        <h2 id="tutorial-title">MOVE</h2>
+        <p class="lede" id="tutorial-text">Move your fighter around the arena.</p>
+      </div>
+      <div id="tutorial-dots" class="tutorial-dots"></div>
+      <button id="tutorial-next" class="ghost hidden" type="button">GOT IT</button>
+      <p class="fine">Press the key to continue. Skip any time.</p>
+    </div>
+  </div>
+
+  <button id="mute-btn" class="mute-btn" type="button" aria-pressed="false" aria-label="Mute sound">SOUND ON</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script async src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/avatars.js"></script>
+<script src="js/arena.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/fighter.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/input.js"></script>
+<script src="js/net.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/main.js"></script>
+<script src="js/tutorial.js"></script>
+</body>
+</html>
